@@ -597,6 +597,15 @@ class BrowserFetcher:
         return (self._proc is not None and self._proc.poll() is None
                 and self._ws is not None)
 
+    def _open_ws(self, connect, url):
+        opts = dict(max_size=None, proxy=None, open_timeout=10)
+        try:
+            # websockets >= 17.1: opt into the direct-connection behaviour
+            return connect(url, legacy=True, **opts)
+        except TypeError:
+            # websockets 15/16 don't know `legacy`
+            return connect(url, **opts)
+
     def _start(self, visible=False):
         try:
             from websockets.sync.client import connect
@@ -655,7 +664,7 @@ class BrowserFetcher:
             if ws_url is None:
                 time.sleep(0.3)
         try:
-            self._ws = connect(ws_url, max_size=None, proxy=None, open_timeout=10)
+            self._ws = self._open_ws(connect, ws_url)
         except Exception as exc:
             self.close()
             raise BrowserError("could not connect to the browser: %s" % exc)
