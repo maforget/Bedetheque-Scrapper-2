@@ -3736,6 +3736,7 @@ def ConfigureBD2Quick():
 #@Key Bedetheque2-shutdown
 #@Hook Shutdown
 #@Image BD2.png
+#Enabled False
 #@Description Stops BedethequeFetcher when ComicRack closes.
 def BD2_shutdown(is_user_closing):
     """When ComicRack closes: stop the fetcher daemon, so its exe is not
