@@ -267,6 +267,7 @@ class Daemon:
         self._browser = BrowserFetcher(browser_path)
         self._browser_until = 0.0  # use the browser directly until then
         self._fresh = False        # clearance adopted, not yet confirmed by urllib
+        self._force_challenge = _force_challenge     # force a challenge to test the browser
 
     def _reset(self):
         """Drop the rejected CSRF token so the next fetch gets a fresh one.
@@ -299,6 +300,9 @@ class Daemon:
         if use_browser:
             return self._browser.fetch(url)[0]
         try:
+            # used to force a challenge and always use the browser
+            if self._force_challenge:
+                raise urllib.error.HTTPError(url, 403, "forced challenge (debug)", {"cf-mitigated": "challenge"}, None)
             html, _ = self._read_html(opener, url)
         except urllib.error.HTTPError as exc:
             # Cloudflare marks its challenge pages with cf-mitigated. A 403 or
@@ -850,6 +854,7 @@ class BrowserFetcher:
 
 _daemon = None
 _browser_path = None  # from --browser
+_force_challenge = False  # from --force_challenge
 
 
 def daemon():
@@ -1113,10 +1118,16 @@ if __name__ == "__main__":
     parser.add_argument("--browser", default=None,
                         help="browser executable for the Cloudflare fallback "
                              "(default: Edge, Chrome or Brave, found automatically)")
+    parser.add_argument("--force-challenge", action="store_true",
+                    help="debug: forces a challenge to use the browser")
     parser.add_argument("--parent_pid", type=int, default=None,
                         help="PID to watch; process exits when this PID dies")
     ns = parser.parse_args()
     _browser_path = ns.browser
+
+    if ns.force_challenge and not ns.cloudscraper:
+        _force_challenge = ns.force_challenge
+        log.warning("forcing a challenge so will always use the browser")
 
     if ns.parent_pid:
         watch_parent(ns.parent_pid)
